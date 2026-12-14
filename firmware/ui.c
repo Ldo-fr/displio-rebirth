@@ -3,6 +3,7 @@
  */
 #include "epd.h"
 #include "ui.h"
+#include "version.h"
 
 static void set_px(uint8_t *fb, int x, int y, int black) {
     if (x < 0 || x >= (int)EPD_WIDTH || y < 0 || y >= (int)EPD_HEIGHT) return;
@@ -141,7 +142,7 @@ void ui_draw_boot(uint8_t *fb_curr, uint8_t *fb_prev, uint8_t *fb_has_prev,
         draw_text(fb_curr, 24, 96, "NO WI-FI CONFIG", 2, 1);
         draw_text(fb_curr, 24, 126, "RUN WIFI-SETUP", 2, 1);
     }
-    draw_text(fb_curr, 24, 152, "FW V1.0 - USB READY", 1, 1);
+    draw_text(fb_curr, 24, 152, "FW V" FW_VERSION " - USB READY", 1, 1);
     flush_ui(fb_curr, fb_prev, fb_has_prev, 1u);
 }
 

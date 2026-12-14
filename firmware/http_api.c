@@ -12,12 +12,7 @@
 #include "sensors.h"
 #include "bus_scan.h"
 #include "http_api.h"
-
-/* Set by the Makefile from the git tag (or by the release workflow). */
-#ifndef FW_VERSION
-#define FW_VERSION "dev"
-#endif
-_Static_assert(sizeof(FW_VERSION) <= 32, "FW_VERSION too long for the /status JSON buffer");
+#include "version.h"
 
 static int starts_with(const char *s, const char *p) {
     while (*p) { if (*s++ != *p++) return 0; }
