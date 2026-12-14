@@ -72,14 +72,26 @@ Original Kickstarter campaign: https://www.kickstarter.com/projects/914874115/di
   1. Unplug the USB cable.
   2. **Press and hold the button** on the Displio.
   3. While holding the button, **plug in the USB cable** and keep holding for **~2 seconds**, then release.
-  4. Verify the bootloader is detected:
+  4. Verify the bootloader is detected (beeps alone are not a reliable sign):
      ```bash
      python3 tools/displio_tool.py info
      ```
+     It should print `bootloader   : v1.1`.
+- **If the button method does not work (stock firmware, first flash)**: on some units holding the button keeps booting the stock firmware (possibly because a charged battery keeps the device powered while USB is unplugged). `info` then fails with `the device is running the stock Displio firmware, not the bootloader`. In that case just plug the Displio in normally (no button) and ask the stock firmware to reboot into the bootloader over USB:
+  ```bash
+  python3 tools/displio_tool.py enter-bootloader
+  ```
+  The device drops off USB for a few seconds and comes back in bootloader mode (`bootloader v1.1 active on /dev/hidraw0`). Then continue with the steps below.
 - **If already running `displio-rebirth`**: you can jump to the bootloader hands-free over USB:
   ```bash
   python3 tools/displio_app.py bootloader
   ```
+
+> [!TIP]
+> **Nothing shows up in `lsusb` at all?** Many micro-USB cables are charge-only. If `lsusb | grep 0483:a197` stays empty, try another cable that is known to carry data before anything else. The stock firmware and the bootloader both enumerate as `0483:a197` / `DISPLIO V1.0`, so `lsusb` alone cannot tell them apart — `displio_tool.py info` can.
+
+> [!TIP]
+> **Optional backup**: once the bootloader is active, `python3 tools/displio_tool.py dump dumps/stock-firmware.bin` saves the original firmware before you overwrite it.
 
 ### 2. Build the Firmware
 
@@ -205,6 +217,7 @@ Available `--pattern` modes: `mire` (default), `black`, `white`, `split`, `bars`
 You **cannot** brick the Displio with this project:
 - The factory bootloader at `0x08000000`–`0x08003FFF` is hardware-protected and never erased.
 - If a firmware build ever misbehaves, simply unplug USB, **hold the button while plugging USB back in for ~2 seconds**, and flash a known-good binary with `tools/displio_tool.py flash`.
+- If the button method fails while the **stock** firmware is still installed, use `python3 tools/displio_tool.py enter-bootloader` instead (see [Quick Start step 1](#1-put-the-displio-into-bootloader-mode)).
 
 ---
 
@@ -215,6 +228,7 @@ You **cannot** brick the Displio with this project:
 | Command | Description |
 |---|---|
 | `info` | Print bootloader version and Flash geometry |
+| `enter-bootloader` | Reboot a Displio running the **stock** firmware into the bootloader over USB (no button needed) |
 | `flash <fw.bin> --boot --yes` | Erase, write, verify, write STM32 CRC-32 trailer, validate, and boot |
 | `read <addr> <len>` | Read bytes from application Flash (`0x08004000`–`0x0801FFFF`) |
 | `dump <out.bin>` | Dump the entire 112 KiB application Flash |

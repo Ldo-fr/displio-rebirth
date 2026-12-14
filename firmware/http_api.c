@@ -13,6 +13,12 @@
 #include "bus_scan.h"
 #include "http_api.h"
 
+/* Set by the Makefile from the git tag (or by the release workflow). */
+#ifndef FW_VERSION
+#define FW_VERSION "dev"
+#endif
+_Static_assert(sizeof(FW_VERSION) <= 32, "FW_VERSION too long for the /status JSON buffer");
+
 static int starts_with(const char *s, const char *p) {
     while (*p) { if (*s++ != *p++) return 0; }
     return 1;
@@ -110,9 +116,9 @@ static void handle_status(int32_t sd) {
     uint32_t vdda_mv = adc[10] ? (1200u * 4095u / adc[10]) : 3000u;
     uint32_t pa0_mv  = (adc[0] * vdda_mv) / 4095u;
 
-    char json[320];
+    char json[352];
     char *p = json;
-    p = append_str(p, "{\"device\":\"displio-rebirth\",\"fw\":\"1.0\",\"uptime_ms\":");
+    p = append_str(p, "{\"device\":\"displio-rebirth\",\"fw\":\"" FW_VERSION "\",\"uptime_ms\":");
     p = append_int(p, (int32_t)g_ms);
     p = append_str(p, ",\"temp_c\":");
     p = append_int(p, temp_x100 / 100);

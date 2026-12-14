@@ -34,6 +34,10 @@ CMD_READ = 0x05
 CMD_FINALIZE = 0x06
 CMD_BOOT_DELAYED = 0x07       # device disconnects after ~3 s (exact semantics TBC)
 CMD_REBOOT = 0x08             # device disconnects immediately (exact semantics TBC)
+CMD_STOCK_ENTER_BL = 0x0B     # stock application only: reboot into the bootloader
+
+ST_OK = 0x02
+ST_STOCK_APP = 0x0C           # the stock application answers every bootloader command with this
 
 ST_ERROR = 0x04
 ERRORS = {
@@ -88,6 +92,7 @@ class Displio:
         self.verbose = verbose
         self.fd = os.open(self.path, os.O_RDWR | os.O_NONBLOCK)
         self.seq = 0
+        self.allow_stock_app = False
         self._drain()
 
     def close(self):
@@ -123,6 +128,10 @@ class Displio:
             raise DisplioError(f"device error 0x{code:02x}: {ERRORS.get(code, 'unknown')}")
         if resp[1] == 0x09 and resp[2] == 0x0A:
             raise DisplioError("device reported request CRC error")
+        if resp[1] == ST_STOCK_APP and not self.allow_stock_app:
+            raise DisplioError(
+                "the device is running the stock Displio firmware, not the bootloader "
+                "(reply status 0x0c) — run 'displio_tool.py enter-bootloader' first")
         return resp
 
     def sync(self):
@@ -232,6 +241,29 @@ class Displio:
             print("starting application (cmd 0x07)...", file=sys.stderr)
             self.reboot(CMD_BOOT_DELAYED)
 
+    def stock_enter_bootloader(self) -> bool:
+        """Ask the running *stock* application to reboot into the bootloader (cmd 0x0b).
+
+        Returns False if the bootloader is already active. The stock application
+        answers SYNC with status 0x0c (the bootloader answers 0x02) and drops off
+        the bus without replying to 0x0b.
+        """
+        self.allow_stock_app = True
+        try:
+            status = self._xfer(0x01, CMD_SYNC)[1]
+            self.seq = 0
+            if status == ST_OK:
+                return False
+            if status != ST_STOCK_APP:
+                raise DisplioError(f"unexpected SYNC status 0x{status:02x}: neither bootloader nor stock firmware")
+            try:
+                self.command(CMD_STOCK_ENTER_BL, timeout=1.0)
+            except (DisplioError, OSError):
+                pass  # expected: the device resets instead of replying
+            return True
+        finally:
+            self.allow_stock_app = False
+
     def reboot(self, cmd: int = CMD_REBOOT) -> bytes | None:
         """Send a command that makes the device re-enumerate; tolerate disconnect."""
         self.sync()
@@ -283,6 +315,9 @@ def main(argv=None) -> int:
 
     sub.add_parser("info", help="read bootloader info")
 
+    sub.add_parser("enter-bootloader",
+                   help="reboot a Displio running the STOCK firmware into the bootloader (no button needed)")
+
     r = sub.add_parser("read", help="hexdump a flash range")
     r.add_argument("addr", type=_int)
     r.add_argument("length", type=_int)
@@ -308,6 +343,7 @@ def main(argv=None) -> int:
     rb = sub.add_parser("reboot", help="make the device re-enumerate (cmd 0x08, or 0x07)")
     rb.add_argument("--opcode", type=_int, default=CMD_REBOOT, choices=[CMD_BOOT_DELAYED, CMD_REBOOT])
     a = p.parse_args(argv)
+    rebooting = False
     try:
         with Displio(a.dev, a.verbose) as dev:
             if a.cmd == "info":
@@ -362,6 +398,16 @@ def main(argv=None) -> int:
             elif a.cmd == "reboot":
                 resp = dev.reboot(a.opcode)
                 print(f"reply: {resp[:12].hex() if resp else 'none (disconnected)'}")
+            elif a.cmd == "enter-bootloader":
+                rebooting = dev.stock_enter_bootloader()
+                if not rebooting:
+                    print("bootloader is already active — nothing to do")
+        if a.cmd == "enter-bootloader" and rebooting:
+            print("stock firmware detected, sent cmd 0x0b; waiting for the bootloader...", file=sys.stderr)
+            path = wait_for_device(20.0, gone_first=2.0)
+            with Displio(path, a.verbose) as dev:
+                info = dev.get_info()
+            print(f"bootloader v{info[1]}.{info[2]} active on {path} — ready for 'dump' / 'flash'")
         if a.cmd == "reboot":
             t0 = time.time()
             path = wait_for_device(15.0, gone_first=1.0)

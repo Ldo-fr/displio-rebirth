@@ -83,6 +83,26 @@ The host tool always sends `SYNC` before each logical operation.
 
 Throughput: about 25 KiB/s for reads (52 bytes per round-trip).
 
+## Stock application: software entry into the bootloader **[observed]**
+
+The stock application enumerates with the same USB ID and strings as the
+bootloader (`0483:a197`, `DISPLIO V1.0`) and speaks the same packet format, but
+it does not implement the bootloader commands:
+
+| Request | Reply from the stock application |
+|---|---|
+| `SYNC` (`0x01`), `GET_INFO` (`0x02`), `READ` (`0x05`) | `xx 0c 00…` (status `0x0c`, empty payload) |
+| `0x0b` (no payload) | none — the device resets and re-enumerates in bootloader mode after ~7 s |
+
+This gives a button-free way into the bootloader for the first flash, used by
+`displio_tool.py enter-bootloader`: `SYNC`, check for status `0x0c`, send `0x0b`,
+wait for the device to come back, confirm with `GET_INFO`. Observed on one unit
+whose button-hold entry kept booting the stock firmware.
+
+The three firmwares can also be told apart by `bcdDevice` in the USB device
+descriptor: `0.01` = bootloader, `1.00` = stock application, `2.00` =
+displio-rebirth (which additionally reports the product string `DISPLIO REBIRTH`).
+
 ## Error replies (`xx 04 CC…`)
 
 | Code | Meaning |
@@ -99,10 +119,10 @@ Throughput: about 25 KiB/s for reads (52 bytes per round-trip).
 1. ~~Parameters expected by `0x06`~~ — solved: CRC-32 at `0x0801FFFC`.
 2. ~~Does the bootloader jump automatically?~~ — after `0x06` + `0x07` it does,
    and it presumably does so at every reset while the CRC is valid.
-3. What brings the device back into the bootloader once an application runs
-   (the original firmware had a USB command `0x0b` for that; mechanism unknown:
-   RAM magic, backup register, flash flag?) — **critical**: an application that
-   never re-enters the bootloader leaves no USB recovery path.
+3. ~~What brings the device back into the bootloader once an application runs~~ —
+   solved: a non-zero `BKP_DR1` followed by a reset (see
+   [hardware.md](hardware.md#bootloader--recovery-mechanism)). The stock firmware
+   exposes this as USB command `0x0b`, see below.
 4. Exact STM32 part number, clock and pin mapping (display, accelerometer, Wi-Fi,
    buzzer, battery).
 
