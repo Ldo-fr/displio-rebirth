@@ -205,7 +205,8 @@ void http_api_poll(uint8_t *fb_curr, uint8_t *fb_prev, uint8_t *fb_has_prev,
         while (match == 4u && got < EPD_FB_SIZE && (uint32_t)(g_ms - t0) < 8000u) {
             uint16_t want = (uint16_t)((EPD_FB_SIZE - got > 200u) ? 200u : (EPD_FB_SIZE - got));
             int32_t r = cc3000_tcp_recv(csd, fb_curr + got, want, 1500u);
-            if (r <= 0) break;
+            if (r < 0) break;
+            /* r == 0: nothing arrived for 1.5 s (Wi-Fi retransmission gap) — keep waiting until the 8 s deadline */
             got += (uint32_t)r;
         }
         if (got == EPD_FB_SIZE) {
