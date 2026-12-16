@@ -99,8 +99,10 @@ jobs:
 
       - name: Build custom firmware
         if: steps.semver.outputs.should_release == 'true'
+        env:
+          NEXT_TAG: ${{ steps.semver.outputs.tag }}
         run: |
-          make -C firmware
+          make -C firmware FW_VERSION="${NEXT_TAG#v}"
           sha256sum build/firmware/displio-fw.bin > build/firmware/displio-fw.bin.sha256
 
       - name: Create GitHub Release

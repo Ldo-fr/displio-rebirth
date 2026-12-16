@@ -29,7 +29,7 @@ Returns a live JSON snapshot of all onboard sensors, power rails, and network me
 ```json
 {
   "device": "displio-rebirth",
-  "fw": "1.0",
+  "fw": "1.3.1",
   "uptime_ms": 123456,
   "temp_c": 24.50,
   "humidity": 45.2,
@@ -46,6 +46,7 @@ Returns a live JSON snapshot of all onboard sensors, power rails, and network me
 
 | Field | Source | Unit / Values |
 |---|---|---|
+| `fw` | Build-time git tag | Firmware release version, e.g. `1.3.1` (untagged local builds report `git describe`, e.g. `1.3.1-2-gabc1234`) |
 | `temp_c` | `Si7021` (`I2C1 0x40`) | Ambient temperature in °C |
 | `humidity` | `Si7021` (`I2C1 0x40`) | Relative humidity in % |
 | `vdda_mv` | Internal `Vrefint` | Analog supply in mV (~2960 mV) |
